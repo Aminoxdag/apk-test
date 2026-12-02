@@ -145,7 +145,7 @@ jobs:
           var MIME={mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
           function b64(buf){var s='',u=new Uint8Array(buf);for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
           async function save(blob,name){
-            var S=C.Plugins.Saver,ext=(name.split('.').pop()||'').toLowerCase();
+            var S=(C.Plugins&&C.Plugins.Saver)||C.registerPlugin('Saver'),ext=(name.split('.').pop()||'').toLowerCase();
             var mime=(blob.type&&blob.type!=='application/octet-stream')?blob.type:(MIME[ext]||'application/octet-stream');
             var o=await S.open({name:name,mime:mime}),CH=786432;
             for(var p=0;p<blob.size;p+=CH){var buf=await blob.slice(p,p+CH).arrayBuffer();await S.write({id:o.id,data:b64(buf)})}
@@ -167,7 +167,7 @@ jobs:
           import re
           p='www/index.html'
           s=open(p,encoding='utf-8').read()
-          s=re.sub(r'<script>\s*/\* ط­ظپط¸ ط§ظ„ظ…ظ„ظپط§طھ.*?</script>\s*','',s,flags=re.S)
+          s=re.sub(r'<script>.*?</script>\s*',lambda m:'' if 'writeFile' in m.group(0) else m.group(0),s,flags=re.S)
           shim=open('shim.html',encoding='utf-8').read()
           i=s.rfind('</body>')
           s=s[:i]+shim+s[i:]
