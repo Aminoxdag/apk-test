@@ -158,8 +158,8 @@ jobs:
             try{
               var b=await (await fetch(a.href)).blob();
               var r=await save(b,a.download||'file');
-              if(window.showNotification)showNotification('طھظ… ط§ظ„ط­ظپط¸ ظپظٹ ط§ظ„ظ…ط¹ط±ط¶ âœ“ ('+r.folder+')');
-            }catch(err){alert('طھط¹ط°ط± ط§ظ„ط­ظپط¸: '+(err&&err.message||err))}
+              if(window.showNotification)showNotification('تم الحفظ في المعرض ✓ ('+r.folder+')');
+            }catch(err){alert('تعذر الحفظ: '+(err&&err.message||err))}
           },true);})();
           </script>
           SHIM
@@ -177,7 +177,19 @@ jobs:
       - name: Fullscreen + icon
         run: |
           R=android/app/src/main/res
-          sed -i '/<style name="AppTheme.NoActionBar"/a <item name="android:windowFullscreen">true</item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>' $R/values/styles.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/res/values/styles.xml')
+          txt = p.read_text(encoding='utf-8')
+          items = '''    <item name="android:windowFullscreen">true</item>
+          <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+          <item name="android:windowBackground">#000000</item>
+          <item name="android:statusBarColor">#000000</item>
+          <item name="android:navigationBarColor">#000000</item>'''
+          if 'android:windowFullscreen' not in txt:
+              txt = txt.replace('</style>', items + '\n</style>', 1)
+          p.write_text(txt, encoding='utf-8')
+          PY
           sudo apt-get install -y imagemagick >/dev/null
           rm -rf $R/mipmap-anydpi-v26
           for p in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
