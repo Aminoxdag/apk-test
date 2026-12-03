@@ -1,208 +1,456 @@
-name: Build APK
+name: Build Native Kotlin APK
 on:
-  push:
-  workflow_dispatch:
+push:
+workflow_dispatch:
 permissions:
-  contents: write
+contents: write
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Create Capacitor project
-        run: |
-          mkdir www && cp "$(ls *.html | head -n1)" www/index.html
-          npm init -y
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "VLC Pro" com.aminox.vlcpro --web-dir=www
-          node -e "const f='capacitor.config.json',c=require('./'+f);c.server={androidScheme:'https',cleartext:true};c.android={allowMixedContent:true};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
-          npx cap add android
-      - name: Native gallery saver plugin
-        run: |
-          D=android/app/src/main/java/com/aminox/vlcpro
-          mkdir -p $D
-          cat > $D/SaverPlugin.java <<'JAVA'
-          package com.aminox.vlcpro;
-
-          import android.content.ContentResolver;
-          import android.content.ContentValues;
-          import android.net.Uri;
-          import android.os.Environment;
-          import android.provider.MediaStore;
-          import android.util.Base64;
-          import com.getcapacitor.JSObject;
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-          import java.io.OutputStream;
-          import java.util.HashMap;
-          import java.util.Map;
-
-          @CapacitorPlugin(name = "Saver")
-          public class SaverPlugin extends Plugin {
-            private static class Item { Uri uri; OutputStream out; String folder; }
-            private final Map<String, Item> items = new HashMap<>();
-            private int next = 1;
-
-            @PluginMethod
-            public synchronized void open(PluginCall call) {
-              try {
-                String name = call.getString("name", "file");
-                String mime = call.getString("mime", "application/octet-stream");
-                Uri collection;
-                String dir;
-                if (mime.startsWith("video/")) {
-                  collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-                  dir = Environment.DIRECTORY_MOVIES;
-                } else if (mime.startsWith("image/")) {
-                  collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-                  dir = Environment.DIRECTORY_PICTURES;
-                } else {
-                  collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-                  dir = Environment.DIRECTORY_DOWNLOADS;
-                }
-                String folder = dir + "/VLC Pro";
-                ContentResolver r = getContext().getContentResolver();
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
-                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                Uri uri = r.insert(collection, v);
-                if (uri == null) { call.reject("insert failed"); return; }
-                Item it = new Item();
-                it.uri = uri;
-                it.out = r.openOutputStream(uri);
-                it.folder = folder;
-                String id = String.valueOf(next++);
-                items.put(id, it);
-                JSObject ret = new JSObject();
-                ret.put("id", id);
-                call.resolve(ret);
-              } catch (Exception e) {
-                call.reject(String.valueOf(e.getMessage()));
-              }
-            }
-
-            @PluginMethod
-            public synchronized void write(PluginCall call) {
-              try {
-                Item it = items.get(call.getString("id"));
-                if (it == null) { call.reject("bad id"); return; }
-                it.out.write(Base64.decode(call.getString("data", ""), Base64.DEFAULT));
-                call.resolve();
-              } catch (Exception e) {
-                call.reject(String.valueOf(e.getMessage()));
-              }
-            }
-
-            @PluginMethod
-            public synchronized void close(PluginCall call) {
-              try {
-                Item it = items.remove(call.getString("id"));
-                if (it == null) { call.reject("bad id"); return; }
-                it.out.close();
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                getContext().getContentResolver().update(it.uri, v, null, null);
-                JSObject ret = new JSObject();
-                ret.put("folder", it.folder);
-                call.resolve(ret);
-              } catch (Exception e) {
-                call.reject(String.valueOf(e.getMessage()));
-              }
-            }
-          }
-          JAVA
-          cat > $D/MainActivity.java <<'JAVA'
-          package com.aminox.vlcpro;
-
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-            @Override
-            public void onCreate(Bundle savedInstanceState) {
-              registerPlugin(SaverPlugin.class);
-              super.onCreate(savedInstanceState);
-            }
-          }
-          JAVA
-          sed -i 's/minSdkVersion = .*/minSdkVersion = 29/' android/variables.gradle
-      - name: Inject save shim into page
-        run: |
-          cat > shim.html <<'SHIM'
-          <script>
-          (function(){var C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return;
-          var MIME={mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
-          function b64(buf){var s='',u=new Uint8Array(buf);for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
-          async function save(blob,name){
-            var S=(C.Plugins&&C.Plugins.Saver)||C.registerPlugin('Saver'),ext=(name.split('.').pop()||'').toLowerCase();
-            var mime=(blob.type&&blob.type!=='application/octet-stream')?blob.type:(MIME[ext]||'application/octet-stream');
-            var o=await S.open({name:name,mime:mime}),CH=786432;
-            for(var p=0;p<blob.size;p+=CH){var buf=await blob.slice(p,p+CH).arrayBuffer();await S.write({id:o.id,data:b64(buf)})}
-            return await S.close({id:o.id});
-          }
-          document.addEventListener('click',async function(e){
-            var a=e.target&&e.target.closest&&e.target.closest('a[download]');
-            if(!a||!/^(blob:|data:)/.test(a.href))return;
-            e.preventDefault();e.stopPropagation();
-            try{
-              var b=await (await fetch(a.href)).blob();
-              var r=await save(b,a.download||'file');
-              if(window.showNotification)showNotification('تم الحفظ في المعرض ✓ ('+r.folder+')');
-            }catch(err){alert('تعذر الحفظ: '+(err&&err.message||err))}
-          },true);})();
-          </script>
-          SHIM
-          python3 - <<'PY'
-          import re
-          p='www/index.html'
-          s=open(p,encoding='utf-8').read()
-          s=re.sub(r'<script>.*?</script>\s*',lambda m:'' if 'writeFile' in m.group(0) else m.group(0),s,flags=re.S)
-          shim=open('shim.html',encoding='utf-8').read()
-          i=s.rfind('</body>')
-          s=s[:i]+shim+s[i:]
-          open(p,'w',encoding='utf-8').write(s)
-          PY
-          npx cap sync android
-      - name: Fullscreen + icon
-        run: |
-          R=android/app/src/main/res
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('android/app/src/main/res/values/styles.xml')
-          txt = p.read_text(encoding='utf-8')
-          items = '''    <item name="android:windowFullscreen">true</item>
-          <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-          <item name="android:windowBackground">#000000</item>
-          <item name="android:statusBarColor">#000000</item>
-          <item name="android:navigationBarColor">#000000</item>'''
-          if 'android:windowFullscreen' not in txt:
-              txt = txt.replace('</style>', items + '\n</style>', 1)
-          p.write_text(txt, encoding='utf-8')
-          PY
-          sudo apt-get install -y imagemagick >/dev/null
-          rm -rf $R/mipmap-anydpi-v26
-          for p in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            d=${p%%:*}; s=${p##*:}
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              convert icon.png -resize ${s}x${s} $R/mipmap-$d/$n.png
-            done
-          done
-      - name: Build APK
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - name: Publish APK
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ github.run_number }}
-          name: APK v${{ github.run_number }}
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+build:
+runs-on: ubuntu-latest
+steps:
+- uses: actions/checkout@v4
+- uses: actions/setup-java@v4
+with:
+distribution: temurin
+java-version: 17
+- uses: android-actions/setup-android@v3
+- name: Initialize Native Android Project
+run: |
+mkdir -p app/src/main/java/com/aminox/vlcpro app/src/main/res/layout app/src/main/res/values
+cat > settings.gradle <<'GRADLE'
+rootProject.name = "VLC Pro"
+include ':app'
+GRADLE
+​cat > build.gradle <<'GRADLE'
+buildscript {
+ext.kotlin_version = '1.9.24'
+repositories {
+google()
+mavenCentral()
+}
+dependencies {
+classpath 'com.android.tools.build:gradle:8.3.2'
+classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+}
+}
+allprojects {
+repositories {
+google()
+mavenCentral()
+}
+}
+task clean(type: Delete) {
+delete rootProject.buildDir
+}
+GRADLE
+​cat > app/build.gradle <<'GRADLE'
+plugins {
+id 'com.android.application'
+id 'org.jetbrains.kotlin.android'
+}
+android {
+namespace 'com.aminox.vlcpro'
+compileSdk 34
+defaultConfig {
+applicationId "com.aminox.vlcpro"
+minSdk 29
+targetSdk 34
+versionCode 1
+versionName "1.0"
+}
+buildTypes {
+release {
+minifyEnabled false
+}
+debug {
+minifyEnabled false
+}
+}
+compileOptions {
+sourceCompatibility JavaVersion.VERSION_17
+targetCompatibility JavaVersion.VERSION_17
+}
+kotlinOptions {
+jvmTarget = '17'
+}
+}
+dependencies {
+implementation 'androidx.core:core-ktx:1.13.1'
+implementation 'androidx.appcompat:appcompat:1.7.0'
+implementation 'com.google.android.material:material:1.12.0'
+implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+}
+GRADLE
+​cat > gradle.properties <<'PROP'
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+PROP
+​gradle wrapper --gradle-version 8.5 --distribution-type bin || true
+​cat > app/src/main/AndroidManifest.xml <<'MANIFEST'
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET" />
+<application
+android:allowBackup="true"
+android:label="VLC Pro"
+android:usesCleartextTraffic="true"
+android:theme="@style/Theme.VLCPro">
+<activity
+android:name=".MainActivity"
+android:exported="true"
+android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+android:theme="@style/Theme.VLCPro">
+<intent-filter>
+<action android:name="android.intent.action.MAIN" />
+<category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+</activity>
+</application>
+</manifest>
+MANIFEST
+​cat > app/src/main/res/values/styles.xml <<'STYLES'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<style name="Theme.VLCPro" parent="Theme.Material3.Dark.NoActionBar">
+<item name="android:windowFullscreen">true</item>
+<item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+<item name="android:windowBackground">#000000</item>
+<item name="android:statusBarColor">#000000</item>
+<item name="android:navigationBarColor">#000000</item>
+</style>
+</resources>
+STYLES
+​cat > app/src/main/res/layout/activity_main.xml <<'LAYOUT'
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+android:id="@+id/rootLayout"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:background="#000000">
+​<VideoView
+android:id="@+id/videoView"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:layout_gravity="center" />
+​<LinearLayout
+android:id="@+id/controlsOverlay"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:orientation="vertical"
+android:justifyContent="space_between"
+android:padding="16dp"
+android:background="#44000000">
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="horizontal"
+android:gravity="center_vertical">
+​<EditText
+android:id="@+id/urlInput"
+android:layout_width="0dp"
+android:layout_height="48dp"
+android:layout_weight="1"
+android:hint="الصق رابط الفيديو..."
+android:textColor="#FFFFFF"
+android:textColorHint="#88FFFFFF"
+android:background="#33FFFFFF"
+android:paddingHorizontal="14dp"
+android:inputType="textUri"
+android:singleLine="true" />
+​<Button
+android:id="@+id/playUrlBtn"
+android:layout_width="wrap_content"
+android:layout_height="48dp"
+android:layout_marginStart="8dp"
+android:text="تشغيل"
+android:backgroundTint="#FF9F0A"
+android:textColor="#FFFFFF" />
+​<Button
+android:id="@+id/pickFileBtn"
+android:layout_width="wrap_content"
+android:layout_height="48dp"
+android:layout_marginStart="6dp"
+android:text="ملف"
+android:backgroundTint="#33FFFFFF"
+android:textColor="#FFFFFF" />
+</LinearLayout>
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="vertical"
+android:background="#8812141E"
+android:padding="12dp">
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="horizontal"
+android:gravity="center_vertical">
+​<TextView
+android:id="@+id/currentTimeText"
+android:layout_width="wrap_content"
+android:layout_height="wrap_content"
+android:text="00:00"
+android:textColor="#FFFFFF"
+android:textSize="12sp" />
+​<SeekBar
+android:id="@+id/seekBar"
+android:layout_width="0dp"
+android:layout_height="wrap_content"
+android:layout_weight="1"
+android:progressTint="#FF9F0A"
+android:thumbTint="#FFFFFF" />
+​<TextView
+android:id="@+id/durationTimeText"
+android:layout_width="wrap_content"
+android:layout_height="wrap_content"
+android:text="00:00"
+android:textColor="#FFFFFF"
+android:textSize="12sp" />
+</LinearLayout>
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="horizontal"
+android:gravity="center"
+android:layout_marginTop="8dp">
+​<Button
+android:id="@+id/rewindBtn"
+android:layout_width="wrap_content"
+android:layout_height="wrap_content"
+android:text="-10s"
+android:backgroundTint="#22FFFFFF"
+android:textColor="#FFFFFF" />
+​<Button
+android:id="@+id/playPauseBtn"
+android:layout_width="wrap_content"
+android:layout_height="wrap_content"
+android:layout_marginHorizontal="10dp"
+android:text="تشغيل"
+android:backgroundTint="#FF9F0A"
+android:textColor="#FFFFFF" />
+​<Button
+android:id="@+id/forwardBtn"
+android:layout_width="wrap_content"
+android:layout_height="wrap_content"
+android:text="+10s"
+android:backgroundTint="#22FFFFFF"
+android:textColor="#FFFFFF" />
+​<Button
+android:id="@+id/fullscreenBtn"
+android:layout_width="wrap_content"
+android:layout_height="wrap_content"
+android:layout_marginStart="10dp"
+android:text="تدوير / تكبير"
+android:backgroundTint="#33FFFFFF"
+android:textColor="#FFFFFF" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+LAYOUT
+- name: Place Kotlin source file
+run: |
+KT_FILE=$(ls *.kt 2>/dev/null | head -n1)
+if [ -n "$KT_FILE" ]; then
+cp "$KT_FILE" app/src/main/java/com/aminox/vlcpro/MainActivity.kt
+else
+cat > app/src/main/java/com/aminox/vlcpro/MainActivity.kt <<'KOTLIN'
+package com.aminox.vlcpro
+​import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import android.widget.VideoView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+​class MainActivity : AppCompatActivity() {
+​private lateinit var videoView: VideoView
+private lateinit var controlsOverlay: LinearLayout
+private lateinit var urlInput: EditText
+private lateinit var seekBar: SeekBar
+private lateinit var currentTimeText: TextView
+private lateinit var durationTimeText: TextView
+private lateinit var playPauseBtn: Button
+​private val handler = Handler(Looper.getMainLooper())
+private var isLandscapeFullscreen = false
+private var isUserSeeking = false
+​private val pickVideoLauncher = registerForActivityResult(
+ActivityResultContracts.GetContent()
+) { uri: Uri? ->
+uri?.let {
+urlInput.setText(it.toString())
+playUri(it)
+}
+}
+​private val progressRunnable = object : Runnable {
+override fun run() {
+if (!isUserSeeking && videoView.duration > 0) {
+val current = videoView.currentPosition
+val total = videoView.duration
+seekBar.max = total
+seekBar.progress = current
+currentTimeText.text = formatMs(current)
+durationTimeText.text = formatMs(total)
+}
+playPauseBtn.text = if (videoView.isPlaying) "إيقاف" else "تشغيل"
+handler.postDelayed(this, 500)
+}
+}
+​override fun onCreate(savedInstanceState: Bundle?) {
+super.onCreate(savedInstanceState)
+window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+enableEdgeToEdgeDark()
+setContentView(R.layout.activity_main)
+​videoView = findViewById(R.id.videoView)
+controlsOverlay = findViewById(R.id.controlsOverlay)
+urlInput = findViewById(R.id.urlInput)
+seekBar = findViewById(R.id.seekBar)
+currentTimeText = findViewById(R.id.currentTimeText)
+durationTimeText = findViewById(R.id.durationTimeText)
+playPauseBtn = findViewById(R.id.playPauseBtn)
+​val playUrlBtn: Button = findViewById(R.id.playUrlBtn)
+val pickFileBtn: Button = findViewById(R.id.pickFileBtn)
+val rewindBtn: Button = findViewById(R.id.rewindBtn)
+val forwardBtn: Button = findViewById(R.id.forwardBtn)
+val fullscreenBtn: Button = findViewById(R.id.fullscreenBtn)
+​playUrlBtn.setOnClickListener {
+val raw = urlInput.text.toString().trim()
+if (raw.isEmpty()) {
+Toast.makeText(this, "أدخل رابط فيديو أولاً", Toast.LENGTH_SHORT).show()
+return@setOnClickListener
+}
+playUri(Uri.parse(raw))
+}
+​pickFileBtn.setOnClickListener {
+pickVideoLauncher.launch("video/*")
+}
+​playPauseBtn.setOnClickListener {
+if (videoView.isPlaying) {
+videoView.pause()
+playPauseBtn.text = "تشغيل"
+} else {
+videoView.start()
+playPauseBtn.text = "إيقاف"
+}
+}
+​rewindBtn.setOnClickListener {
+val target = (videoView.currentPosition - 10_000).coerceAtLeast(0)
+videoView.seekTo(target)
+}
+​forwardBtn.setOnClickListener {
+val maxPos = if (videoView.duration > 0) videoView.duration else videoView.currentPosition + 10_000
+val target = (videoView.currentPosition + 10_000).coerceAtMost(maxPos)
+videoView.seekTo(target)
+}
+​fullscreenBtn.setOnClickListener {
+toggleFullscreenAndOrientation()
+}
+​videoView.setOnClickListener {
+controlsOverlay.visibility =
+if (controlsOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+}
+​videoView.setOnPreparedListener { mp ->
+mp.isLooping = false
+seekBar.max = videoView.duration
+durationTimeText.text = formatMs(videoView.duration)
+videoView.start()
+playPauseBtn.text = "إيقاف"
+}
+​seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+if (fromUser) {
+currentTimeText.text = formatMs(progress)
+}
+}
+​override fun onStartTrackingTouch(sb: SeekBar?) {
+isUserSeeking = true
+}
+​override fun onStopTrackingTouch(sb: SeekBar?) {
+isUserSeeking = false
+videoView.seekTo(sb?.progress ?: 0)
+}
+})
+​handler.post(progressRunnable)
+}
+​private fun playUri(uri: Uri) {
+try {
+videoView.setVideoURI(uri)
+videoView.requestFocus()
+controlsOverlay.visibility = View.VISIBLE
+} catch (e: Exception) {
+Toast.makeText(this, "تعذر تشغيل الفيديو", Toast.LENGTH_SHORT).show()
+}
+}
+​private fun toggleFullscreenAndOrientation() {
+isLandscapeFullscreen = !isLandscapeFullscreen
+if (isLandscapeFullscreen) {
+requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+hideSystemBars()
+controlsOverlay.visibility = View.GONE
+} else {
+requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+showSystemBars()
+controlsOverlay.visibility = View.VISIBLE
+}
+}
+​private fun enableEdgeToEdgeDark() {
+WindowCompat.setDecorFitsSystemWindows(window, false)
+window.statusBarColor = android.graphics.Color.BLACK
+window.navigationBarColor = android.graphics.Color.BLACK
+hideSystemBars()
+}
+​private fun hideSystemBars() {
+val controller = WindowInsetsControllerCompat(window, window.decorView)
+controller.hide(WindowInsetsCompat.Type.systemBars())
+controller.systemBarsBehavior =
+WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+}
+​private fun showSystemBars() {
+val controller = WindowInsetsControllerCompat(window, window.decorView)
+controller.show(WindowInsetsCompat.Type.systemBars())
+}
+​private fun formatMs(ms: Int): String {
+val totalSec = (ms.coerceAtLeast(0)) / 1000
+val mins = totalSec / 60
+val secs = totalSec % 60
+return String.format("%02d:%02d", mins, secs)
+}
+​override fun onDestroy() {
+super.onDestroy()
+handler.removeCallbacks(progressRunnable)
+}
+}
+KOTLIN
+fi
+- name: Generate App Icons
+run: |
+if [ -f icon.png ]; then
+sudo apt-get install -y imagemagick >/dev/null
+for p in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+d={p\%\%:*}; s={p##*:}
+mkdir -p app/src/main/res/mipmap-d
+convert icon.png -resize ${s}x${s} app/src/main/res/mipmap-$d/ic_launcher.png
+done
+fi
+- name: Build Debug APK
+run: |
+chmod +x gradlew
+./gradlew assembleDebug
+- name: Publish APK
+uses: softprops/action-gh-release@v2
+with:
+tag_name: v${{ github.run_number }}
+name: APK v{{ github.run_number }}
+files: app/build/outputs/apk/debug/app-debug.apk
