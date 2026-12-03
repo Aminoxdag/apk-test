@@ -1,4 +1,4 @@
-name: Build Native Kotlin APK
+name: Build APK
 on:
 push:
 workflow_dispatch:
@@ -8,15 +8,12 @@ jobs:
 build:
 runs-on: ubuntu-latest
 steps:
-- name: Checkout repository
-uses: actions/checkout@v4
-- name: Setup Java 17
-uses: actions/setup-java@v4
+- uses: actions/checkout@v4
+- uses: actions/setup-java@v4
 with:
 distribution: temurin
-java-version: "17"
-- name: Setup Android SDK
-uses: android-actions/setup-android@v3
+java-version: 17
+- uses: android-actions/setup-android@v3
 - name: Initialize Native Android Project
 run: |
 mkdir -p app/src/main/java/com/aminox/vlcpro app/src/main/res/layout app/src/main/res/values
@@ -24,7 +21,7 @@ cat > settings.gradle <<'GRADLE'
 rootProject.name = "VLC Pro"
 include ':app'
 GRADLE
-cat > build.gradle <<'GRADLE'
+​cat > build.gradle <<'GRADLE'
 buildscript {
 ext.kotlin_version = '1.9.24'
 repositories {
@@ -46,7 +43,7 @@ task clean(type: Delete) {
 delete rootProject.buildDir
 }
 GRADLE
-cat > app/build.gradle <<'GRADLE'
+​cat > app/build.gradle <<'GRADLE'
 plugins {
 id 'com.android.application'
 id 'org.jetbrains.kotlin.android'
@@ -84,12 +81,12 @@ implementation 'com.google.android.material:material:1.12.0'
 implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
 }
 GRADLE
-cat > gradle.properties <<'PROP'
+​cat > gradle.properties <<'PROP'
 org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 android.useAndroidX=true
 PROP
-gradle wrapper --gradle-version 8.5 --distribution-type bin || true
-cat > app/src/main/AndroidManifest.xml <<'MANIFEST'
+​gradle wrapper --gradle-version 8.5 --distribution-type bin || true
+​cat > app/src/main/AndroidManifest.xml <<'MANIFEST'
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 <uses-permission android:name="android.permission.INTERNET" />
@@ -111,7 +108,7 @@ android:theme="@style/Theme.VLCPro">
 </application>
 </manifest>
 MANIFEST
-cat > app/src/main/res/values/styles.xml <<'STYLES'
+​cat > app/src/main/res/values/styles.xml <<'STYLES'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <style name="Theme.VLCPro" parent="Theme.Material3.Dark.NoActionBar">
@@ -123,19 +120,19 @@ cat > app/src/main/res/values/styles.xml <<'STYLES'
 </style>
 </resources>
 STYLES
-cat > app/src/main/res/layout/activity_main.xml <<'LAYOUT'
+​cat > app/src/main/res/layout/activity_main.xml <<'LAYOUT'
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
 android:id="@+id/rootLayout"
 android:layout_width="match_parent"
 android:layout_height="match_parent"
 android:background="#000000">
-<VideoView
+​<VideoView
 android:id="@+id/videoView"
 android:layout_width="match_parent"
 android:layout_height="match_parent"
 android:layout_gravity="center" />
-<LinearLayout
+​<LinearLayout
 android:id="@+id/controlsOverlay"
 android:layout_width="match_parent"
 android:layout_height="match_parent"
@@ -143,12 +140,12 @@ android:orientation="vertical"
 android:justifyContent="space_between"
 android:padding="16dp"
 android:background="#44000000">
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:orientation="horizontal"
 android:gravity="center_vertical">
-<EditText
+​<EditText
 android:id="@+id/urlInput"
 android:layout_width="0dp"
 android:layout_height="48dp"
@@ -160,7 +157,7 @@ android:background="#33FFFFFF"
 android:paddingHorizontal="14dp"
 android:inputType="textUri"
 android:singleLine="true" />
-<Button
+​<Button
 android:id="@+id/playUrlBtn"
 android:layout_width="wrap_content"
 android:layout_height="48dp"
@@ -168,7 +165,7 @@ android:layout_marginStart="8dp"
 android:text="تشغيل"
 android:backgroundTint="#FF9F0A"
 android:textColor="#FFFFFF" />
-<Button
+​<Button
 android:id="@+id/pickFileBtn"
 android:layout_width="wrap_content"
 android:layout_height="48dp"
@@ -177,32 +174,32 @@ android:text="ملف"
 android:backgroundTint="#33FFFFFF"
 android:textColor="#FFFFFF" />
 </LinearLayout>
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:orientation="vertical"
 android:background="#8812141E"
 android:padding="12dp">
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:orientation="horizontal"
 android:gravity="center_vertical">
-<TextView
+​<TextView
 android:id="@+id/currentTimeText"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:text="00:00"
 android:textColor="#FFFFFF"
 android:textSize="12sp" />
-<SeekBar
+​<SeekBar
 android:id="@+id/seekBar"
 android:layout_width="0dp"
 android:layout_height="wrap_content"
 android:layout_weight="1"
 android:progressTint="#FF9F0A"
 android:thumbTint="#FFFFFF" />
-<TextView
+​<TextView
 android:id="@+id/durationTimeText"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
@@ -210,20 +207,20 @@ android:text="00:00"
 android:textColor="#FFFFFF"
 android:textSize="12sp" />
 </LinearLayout>
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:orientation="horizontal"
 android:gravity="center"
 android:layout_marginTop="8dp">
-<Button
+​<Button
 android:id="@+id/rewindBtn"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:text="-10s"
 android:backgroundTint="#22FFFFFF"
 android:textColor="#FFFFFF" />
-<Button
+​<Button
 android:id="@+id/playPauseBtn"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
@@ -231,14 +228,14 @@ android:layout_marginHorizontal="10dp"
 android:text="تشغيل"
 android:backgroundTint="#FF9F0A"
 android:textColor="#FFFFFF" />
-<Button
+​<Button
 android:id="@+id/forwardBtn"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:text="+10s"
 android:backgroundTint="#22FFFFFF"
 android:textColor="#FFFFFF" />
-<Button
+​<Button
 android:id="@+id/fullscreenBtn"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
@@ -251,7 +248,7 @@ android:textColor="#FFFFFF" />
 </LinearLayout>
 </FrameLayout>
 LAYOUT
-- name: Place Kotlin source file
+​- name: Place Kotlin source file
 run: |
 KT_FILE=$(ls *.kt 2>/dev/null | head -n1)
 if [ -n "$KT_FILE" ]; then
@@ -259,7 +256,7 @@ cp "$KT_FILE" app/src/main/java/com/aminox/vlcpro/MainActivity.kt
 else
 cat > app/src/main/java/com/aminox/vlcpro/MainActivity.kt <<'KOTLIN'
 package com.aminox.vlcpro
-import android.content.pm.ActivityInfo
+​import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -271,25 +268,25 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import android:widget.Toast
+import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-class MainActivity : AppCompatActivity() {
-private lateinit var videoView: VideoView
+​class MainActivity : AppCompatActivity() {
+​private lateinit var videoView: VideoView
 private lateinit var controlsOverlay: LinearLayout
 private lateinit var urlInput: EditText
 private lateinit var seekBar: SeekBar
 private lateinit var currentTimeText: TextView
 private lateinit var durationTimeText: TextView
 private lateinit var playPauseBtn: Button
-private val handler = Handler(Looper.getMainLooper())
+​private val handler = Handler(Looper.getMainLooper())
 private var isLandscapeFullscreen = false
 private var isUserSeeking = false
-private val pickVideoLauncher = registerForActivityResult(
+​private val pickVideoLauncher = registerForActivityResult(
 ActivityResultContracts.GetContent()
 ) { uri: Uri? ->
 uri?.let {
@@ -297,7 +294,7 @@ urlInput.setText(it.toString())
 playUri(it)
 }
 }
-private val progressRunnable = object : Runnable {
+​private val progressRunnable = object : Runnable {
 override fun run() {
 if (!isUserSeeking && videoView.duration > 0) {
 val current = videoView.currentPosition
@@ -311,24 +308,24 @@ playPauseBtn.text = if (videoView.isPlaying) "إيقاف" else "تشغيل"
 handler.postDelayed(this, 500)
 }
 }
-override fun onCreate(savedInstanceState: Bundle?) {
+​override fun onCreate(savedInstanceState: Bundle?) {
 super.onCreate(savedInstanceState)
 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 enableEdgeToEdgeDark()
 setContentView(R.layout.activity_main)
-videoView = findViewById(R.id.videoView)
+​videoView = findViewById(R.id.videoView)
 controlsOverlay = findViewById(R.id.controlsOverlay)
 urlInput = findViewById(R.id.urlInput)
 seekBar = findViewById(R.id.seekBar)
 currentTimeText = findViewById(R.id.currentTimeText)
 durationTimeText = findViewById(R.id.durationTimeText)
 playPauseBtn = findViewById(R.id.playPauseBtn)
-val playUrlBtn: Button = findViewById(R.id.playUrlBtn)
+​val playUrlBtn: Button = findViewById(R.id.playUrlBtn)
 val pickFileBtn: Button = findViewById(R.id.pickFileBtn)
 val rewindBtn: Button = findViewById(R.id.rewindBtn)
 val forwardBtn: Button = findViewById(R.id.forwardBtn)
 val fullscreenBtn: Button = findViewById(R.id.fullscreenBtn)
-playUrlBtn.setOnClickListener {
+​playUrlBtn.setOnClickListener {
 val raw = urlInput.text.toString().trim()
 if (raw.isEmpty()) {
 Toast.makeText(this, "أدخل رابط فيديو أولاً", Toast.LENGTH_SHORT).show()
@@ -336,10 +333,10 @@ return@setOnClickListener
 }
 playUri(Uri.parse(raw))
 }
-pickFileBtn.setOnClickListener {
+​pickFileBtn.setOnClickListener {
 pickVideoLauncher.launch("video/*")
 }
-playPauseBtn.setOnClickListener {
+​playPauseBtn.setOnClickListener {
 if (videoView.isPlaying) {
 videoView.pause()
 playPauseBtn.text = "تشغيل"
@@ -348,46 +345,46 @@ videoView.start()
 playPauseBtn.text = "إيقاف"
 }
 }
-rewindBtn.setOnClickListener {
+​rewindBtn.setOnClickListener {
 val target = (videoView.currentPosition - 10_000).coerceAtLeast(0)
 videoView.seekTo(target)
 }
-forwardBtn.setOnClickListener {
+​forwardBtn.setOnClickListener {
 val maxPos = if (videoView.duration > 0) videoView.duration else videoView.currentPosition + 10_000
 val target = (videoView.currentPosition + 10_000).coerceAtMost(maxPos)
 videoView.seekTo(target)
 }
-fullscreenBtn.setOnClickListener {
+​fullscreenBtn.setOnClickListener {
 toggleFullscreenAndOrientation()
 }
-videoView.setOnClickListener {
+​videoView.setOnClickListener {
 controlsOverlay.visibility =
 if (controlsOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
 }
-videoView.setOnPreparedListener { mp ->
+​videoView.setOnPreparedListener { mp ->
 mp.isLooping = false
 seekBar.max = videoView.duration
 durationTimeText.text = formatMs(videoView.duration)
 videoView.start()
 playPauseBtn.text = "إيقاف"
 }
-seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+​seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
 if (fromUser) {
 currentTimeText.text = formatMs(progress)
 }
 }
-override fun onStartTrackingTouch(sb: SeekBar?) {
+​override fun onStartTrackingTouch(sb: SeekBar?) {
 isUserSeeking = true
 }
-override fun onStopTrackingTouch(sb: SeekBar?) {
+​override fun onStopTrackingTouch(sb: SeekBar?) {
 isUserSeeking = false
 videoView.seekTo(sb?.progress ?: 0)
 }
 })
-handler.post(progressRunnable)
+​handler.post(progressRunnable)
 }
-private fun playUri(uri: Uri) {
+​private fun playUri(uri: Uri) {
 try {
 videoView.setVideoURI(uri)
 videoView.requestFocus()
@@ -396,7 +393,7 @@ controlsOverlay.visibility = View.VISIBLE
 Toast.makeText(this, "تعذر تشغيل الفيديو", Toast.LENGTH_SHORT).show()
 }
 }
-private fun toggleFullscreenAndOrientation() {
+​private fun toggleFullscreenAndOrientation() {
 isLandscapeFullscreen = !isLandscapeFullscreen
 if (isLandscapeFullscreen) {
 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -408,36 +405,36 @@ showSystemBars()
 controlsOverlay.visibility = View.VISIBLE
 }
 }
-private fun enableEdgeToEdgeDark() {
+​private fun enableEdgeToEdgeDark() {
 WindowCompat.setDecorFitsSystemWindows(window, false)
 window.statusBarColor = android.graphics.Color.BLACK
 window.navigationBarColor = android.graphics.Color.BLACK
 hideSystemBars()
 }
-private fun hideSystemBars() {
+​private fun hideSystemBars() {
 val controller = WindowInsetsControllerCompat(window, window.decorView)
 controller.hide(WindowInsetsCompat.Type.systemBars())
 controller.systemBarsBehavior =
 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 }
-private fun showSystemBars() {
+​private fun showSystemBars() {
 val controller = WindowInsetsControllerCompat(window, window.decorView)
 controller.show(WindowInsetsCompat.Type.systemBars())
 }
-private fun formatMs(ms: Int): String {
+​private fun formatMs(ms: Int): String {
 val totalSec = (ms.coerceAtLeast(0)) / 1000
 val mins = totalSec / 60
 val secs = totalSec % 60
 return String.format("%02d:%02d", mins, secs)
 }
-override fun onDestroy() {
+​override fun onDestroy() {
 super.onDestroy()
 handler.removeCallbacks(progressRunnable)
 }
 }
 KOTLIN
 fi
-- name: Generate App Icons
+​- name: Generate App Icons
 run: |
 if [ -f icon.png ]; then
 sudo apt-get install -y imagemagick >/dev/null
@@ -447,11 +444,11 @@ mkdir -p app/src/main/res/mipmap-$d
 convert icon.png -resize {s}x{s} app/src/main/res/mipmap-$d/ic_launcher.png
 done
 fi
-- name: Build Debug APK
+​- name: Build Debug APK
 run: |
 chmod +x gradlew
 ./gradlew assembleDebug
-- name: Publish APK
+​- name: Publish APK
 uses: softprops/action-gh-release@v2
 with:
 tag_name: v${{ github.run_number }}
