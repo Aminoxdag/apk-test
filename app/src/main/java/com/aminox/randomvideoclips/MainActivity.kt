@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.media.MediaCodec
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
