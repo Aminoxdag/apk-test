@@ -1,10 +1,13 @@
 name: Build Android APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,9 +31,19 @@ jobs:
           name: RandomVideoClips-debug
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publish GitHub Release
-        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: Random Video Clips v${{ github.run_number }}
+          make_latest: true
           files: app/build/outputs/apk/debug/app-debug.apk
+      - name: Delete previous releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CURRENT="v${{ github.run_number }}"
+          for TAG in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName'); do
+            if [ "$TAG" != "$CURRENT" ]; then
+              gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+            fi
+          done

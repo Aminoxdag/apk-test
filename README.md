@@ -1,12 +1,17 @@
 # Random Video Clips (Android)
 
-Standalone Android app. It uses Android's built-in MediaExtractor/MediaMuxer (no Termux and no bundled FFmpeg).
+تطبيق يقص 5 مقاطع عشوائية (60 ثانية لكل مقطع) بدون إعادة ترميز.
 
-## Build
-Push to `main` or run the GitHub Actions workflow manually. The workflow creates a debug APK and publishes it as a GitHub Release on pushes.
+## طريقتا التنفيذ
+- **Termux (الافتراضي):** يشغّل سكربت `app/src/main/assets/clip_script.sh` بالضبط (ffprobe + ffmpeg `-c copy`)، ويستبدل فقط `Video_URL` بالرابط أو اسم الملف. الإخراج في `Download/MEGA Downloads`.
+- **مدمج:** MediaExtractor/MediaMuxer بدون Termux (روابط http/https فقط).
 
-## Notes
-- Designed for direct HTTP(S) MP4 URLs that support byte-range requests.
-- Stream-copy cutting starts at the previous sync/keyframe, so actual start/end can differ slightly from the requested timestamp. This is the expected behavior without re-encoding.
-- Some CDN links may expire, require headers/cookies, or block Android's media extractor.
-- Output is saved to `Download/MEGA Downloads`.
+## إعداد Termux (مرة واحدة)
+```bash
+mkdir -p ~/.termux; grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps = true' >> ~/.termux/termux.properties; termux-reload-settings; pkg install -y ffmpeg; termux-setup-storage
+```
+ثم اسمح للتطبيق بإذن «Run commands in Termux environment».
+
+## البناء
+أي push إلى `main` يبني APK وينشره كـ Release ويحذف الإصدارات السابقة.
+التوقيع بمفتاح ثابت (`app/debug.keystore`) حتى تُثبَّت التحديثات فوق بعضها.
