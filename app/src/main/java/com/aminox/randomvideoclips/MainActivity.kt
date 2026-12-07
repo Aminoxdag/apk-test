@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         urlInput = EditText(this).apply {
             hint = "ألصق رابط الفيديو المباشر هنا"
             textSize = 14f
-            singleLine = false
+            setSingleLine(false)
             minLines = 3
             gravity = Gravity.TOP or Gravity.RIGHT
             setPadding(14, 12, 14, 12)
@@ -200,7 +200,7 @@ class MainActivity : Activity() {
             for (i in trackMap.keys) muxTrackMap[i] = muxer.addTrack(extractor.getTrackFormat(i))
             muxer.start()
             val buffer = ByteBuffer.allocate(8 * 1024 * 1024)
-            val info = MediaMuxer.BufferInfo()
+            val info = android.media.MediaCodec.BufferInfo()
             while (!cancelled && extractor.sampleTrackIndex >= 0) {
                 val time = extractor.sampleTime
                 if (time < 0 || time - baseUs >= clipSeconds * 1_000_000L) break
